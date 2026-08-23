@@ -141,6 +141,7 @@ class MobileDriver:
         el2.click()
         return f"👆👆 双击 {self._describe(target)}"
 
+    # 降级链路验证: GLM exit 3 → 闪速
     def _visual_click(self, action: dict[str, Any]) -> str:
         """纯视觉点击：截屏 → 视觉识别元素坐标 → 点击。
 
