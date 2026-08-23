@@ -95,6 +95,9 @@ class Agent:
 
         精确 task_hash 未命中时才走这里；相似度最高的相似任务动作链可作为
         参考回放（而非强行套用）。无记忆库或无索引返回 None。
+
+        已知限制(见 audit GLM-5.3)：RAG replay 通过后即判定 done，未做后置语义验证；
+        相似度高但任务不同的链可能误回放。阈值 sim>=0.18 偏宽松，后续可收紧+加最终UI确认。
         """
         if not self.memory:
             return None

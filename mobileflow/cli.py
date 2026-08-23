@@ -99,8 +99,8 @@ def _cmd_run_impl(args: argparse.Namespace, driver, llm) -> None:
             f"\n📊 报告已生成: {report_dir.resolve()} "
             f"(通过 {s['passed']}/{s['total']}, 报告目录含 summary.json + allure/)"
         )
-        # 有失败用例则非0退出, 让 CI 能检测(否则恒0=静默误判通过, audit 🔴)
-        if s.get("failed") or s.get("broken"):
+        # 有失败/异常用例则非0退出, 让 CI 能检测(否则恒0=静默误判通过, audit 🔴)
+        if s.get("failed") or s.get("broken") or s.get("unknown"):
             sys.exit(1)
 
 

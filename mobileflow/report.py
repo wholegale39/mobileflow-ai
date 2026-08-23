@@ -47,8 +47,10 @@ class ReportBuilder:
             conclusion = "passed"
         elif status in ("stuck", "failed"):
             conclusion = "failed"
-        else:  # timeout / None
+        else:  # timeout / None / 其他异常状态
             conclusion = "broken" if status == "timeout" else "unknown"
+        if conclusion == "unknown":
+            print(f"  ⚠️ 用例「{name}」返回未知status={status!r}, 判为 unknown(非通过)")
 
         # 读入轨迹作为决策链路（可选）
         decisions: list[dict[str, Any]] = []
@@ -107,6 +109,7 @@ class ReportBuilder:
             "passed": passed,
             "failed": sum(1 for c in self._cases if c["conclusion"] == "failed"),
             "broken": sum(1 for c in self._cases if c["conclusion"] == "broken"),
+            "unknown": sum(1 for c in self._cases if c["conclusion"] == "unknown"),
             "pass_rate": round(passed / total, 3) if total else 0.0,
             "cases": self._cases,
         }

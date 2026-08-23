@@ -96,6 +96,16 @@ class TaskPlanner:
                             "summary": f"子任务[{idx+1}]失败,已回滚", "failed_step": subtask}
                 continue
 
+        # 子任务有失败但 rollback_on_failure=False: 标 partial 而非静默 done(防误判通过, audit 🔴)
+        failed = [r for r in results if r["status"] != "done"]
+        if failed and not succeeded_indices:
+            return {"status": "failed", "subtasks": len(subtasks), "steps": total_steps,
+                    "summary": "全部子任务失败", "results": results}
+        if failed:
+            return {"status": "partial", "subtasks": len(subtasks), "steps": total_steps,
+                    "summary": f"部分完成 {len(succeeded_indices)}/{len(subtasks)}, 失败{len(failed)}个子任务",
+                    "failed_subtasks": [r["subtask"] for r in failed], "results": results}
+
         return {
             "status": "done",
             "subtasks": len(subtasks),
