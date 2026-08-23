@@ -99,9 +99,8 @@ class LlmClient:
         return self._parse_json(raw)
 
     @staticmethod
-    @staticmethod
     def _action_to_desc(action: dict[str, Any]) -> str:
-        """把动作 dict 转成人类可读的一句话（委托 utils.action_to_desc）。"""
+        """把动作 dict 转成人类可读的一句话（委托 utils.action_to_desc，兼容历史调用方）。"""
         return action_to_desc(action)
 
     @staticmethod
