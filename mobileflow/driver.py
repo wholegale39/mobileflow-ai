@@ -173,6 +173,21 @@ class MobileDriver:
                 f"（已识别: {[e.get('name') for e in elements]}）"
             )
         x, y = target["x"], target["y"]
+        # 边界校验：拦截 LLM 幻觉负数/超大坐标（防点状态栏或 Appium 越界异常）
+        try:
+            x = int(x)
+            y = int(y)
+        except (TypeError, ValueError):
+            raise ValueError(f"视觉元素「{name}」坐标非法(非数字): ({x},{y})")
+        if x < 0 or y < 0:
+            raise ValueError(f"视觉元素「{name}」坐标为负数: ({x},{y})")
+        size = self.driver.get_window_size()
+        w, h = size["width"], size["height"]
+        if w and h:
+            if x > w:
+                x = w - 1
+            if y > h:
+                y = h - 1
         self.driver.tap([(x, y)])
         # 可选：点击后输入文本（如点击输入框后填内容）
         if action.get("input_text"):
