@@ -99,8 +99,8 @@ def check_paths(*paths: str | Path, must_writable: bool = False) -> dict[str, An
         if must_writable:
             # 目标若是已有文件则查其父目录, 否则直接查目标本身
             parent = p.parent if p.exists() and p.is_file() else p
-            parent.mkdir(parents=True, exist_ok=True)
             try:
+                parent.mkdir(parents=True, exist_ok=True)
                 probe = parent / ".mobileflow_write_probe"
                 probe.write_text("ok", encoding="utf-8")
                 probe.unlink()
