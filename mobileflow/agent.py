@@ -158,16 +158,20 @@ class Agent:
             try:
                 result = self.driver.execute_action(action)
                 recovered = False
+                ok = True
             except Exception as e:  # noqa: BLE001 (# intentional broad: 设备/LLM/视觉异常类型不可预测，统一降级自愈)
                 # 执行失败 → 自愈：视觉 + LLM 分析失败并重规划
                 recovered = True
                 result = self._recover_and_retry(task, action, e, ui_text, vision_block)
+                ok = False
 
             print(f"决策: {action}")
             print(f"执行: {result}")
             self.history.append(f"{action.get('action')}: {result}" + (" [自愈]" if recovered else ""))
             self._trace(task, "llm", action, result)
-            actions.append(action)
+            # 仅记录成功执行的 action(失败动作进记忆=污染, 见 audit 🔴)
+            if ok:
+                actions.append(action)
 
             if action.get("action") == "done":
                 return {"status": "done", "steps": step, "actions": actions,

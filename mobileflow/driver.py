@@ -86,6 +86,21 @@ class MobileDriver:
                 return f"↔️ 拖动 {self._describe(action.get('from', {}))} → {self._describe(action.get('to', {}))}"
             if act == "coordinate_click":
                 x, y = action.get("x", 0), action.get("y", 0)
+                # 边界校验: 拦截 LLM 幻觉负数/非数字坐标(防点状态栏/Appium越界)
+                try:
+                    x, y = int(x), int(y)
+                except (TypeError, ValueError):
+                    raise ValueError(f"coordinate_click 坐标非法(非数字): ({x},{y})")
+                if x < 0 or y < 0:
+                    raise ValueError(f"coordinate_click 坐标为负数: ({x},{y})")
+                try:
+                    size = self.driver.get_window_size()
+                    w, h = size["width"], size["height"]
+                    if w and h:
+                        x = min(x, w - 1)
+                        y = min(y, h - 1)
+                except Exception:  # noqa: BLE001 (# intentional broad: 部分driver无get_window_size)
+                    pass
                 self.driver.tap([(x, y)])
                 return f"📍 点击坐标 ({x}, {y})"
             if act == "visual_click":
@@ -115,7 +130,7 @@ class MobileDriver:
             raise ValueError(f"未知动作: {act}")
 
         # 仅对幂等/可恢复动作启用重试；input/drag/swipe/done 等非幂等或无状态动作不重试
-        _NON_RETRYABLE = {"input", "drag", "swipe", "done", "assert_"}
+        _NON_RETRYABLE = {"input", "drag", "swipe", "done", "assert_", "double_click", "long_click"}
         if act.startswith("assert_"):
             max_attempts = 1  # 断言失败是确定性结果, 盲目重试无意义且拖慢
         else:
