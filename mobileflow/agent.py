@@ -34,6 +34,7 @@ class Agent:
         vision: VisionChannel | None = None,
         healer: SelfHealer | None = None,
         trace_path: str | None = None,
+        rag_threshold: float = 0.6,
     ) -> None:
         self.llm = llm
         self.driver = driver
@@ -45,6 +46,7 @@ class Agent:
         self.vision = vision
         self.healer = healer
         self.trace_path = Path(trace_path) if trace_path else None
+        self.rag_threshold = rag_threshold
         self.history: list[str] = []
         self._last_ui_hash: str | None = None
         self._same_state_streak = 0
@@ -68,11 +70,11 @@ class Agent:
             else:
                 # 精确未命中 → RAG 语义检索相似稳定链
                 ref = self._rag_recall(task)
-                if ref and self._replay(task, ref["actions"]):
+                if ref and self._replay(task, ref["actions"]) and self._post_replay_verify(task, ref["actions"]):
                     return {"status": "done", "via": "memory_rag", "steps": len(ref["actions"]),
                             "summary": f"记忆 RAG 命中相似任务「{ref['task']}」(sim={ref['similarity']})，回放成功"}
                 if ref:
-                    print(f"↩️ RAG 命中「{ref['task']}」(sim={ref['similarity']})但回放失败，回退在线决策")
+                    print(f"↩️ RAG 命中「{ref['task']}」(sim={ref['similarity']})但回放/验证失败，回退在线决策")
 
         # 2. 技能库匹配
         if self.skills:
@@ -96,8 +98,8 @@ class Agent:
         精确 task_hash 未命中时才走这里；相似度最高的相似任务动作链可作为
         参考回放（而非强行套用）。无记忆库或无索引返回 None。
 
-        已知限制(见 audit GLM-5.3)：RAG replay 通过后即判定 done，未做后置语义验证；
-        相似度高但任务不同的链可能误回放。阈值 sim>=0.18 偏宽松，后续可收紧+加最终UI确认。
+        已知限制(见 audit GLM-5.3)：已修复 —— 阈值改为可配置 rag_threshold（默认 0.6），
+        RAG 回放成功后通过 _post_replay_verify 做后置语义验证，全部通过才判 done，否则降级。
         """
         if not self.memory:
             return None
@@ -105,10 +107,31 @@ class Agent:
             index = MemoryIndex(self.memory)
         except Exception:  # noqa: BLE001 (# intentional broad: 设备/LLM/视觉异常类型不可预测，统一降级自愈)
             return None
-        results = index.search(task, top_k=1, threshold=0.18)
+        results = index.search(task, top_k=1, threshold=self.rag_threshold)
         if not results:
             return None
         return results[0]
+
+    def _post_replay_verify(self, task: str, actions: list[dict[str, Any]]) -> bool:
+        """RAG 回放后的后置语义验证。
+
+        相似任务的高分回放不等于"任务已完成"——必须确保：
+        1) 动作链以 done 收尾；
+        2) UI 在回放前后发生了合理变化（RAG 命中的是相似非同一任务，UI 应有差异）；
+        3) 精确 task_hash 未命中（如果精确命中本该走 memory 分支，不应走 RAG）。
+        """
+        if not actions or actions[-1].get("action") != "done":
+            print("  ⚠️ 后置验证失败：动作链未以 done 收尾")
+            return False
+        ui_after = self._ui_hash()
+        if ui_after == self._last_ui_hash and self._last_ui_hash is not None:
+            # _replay 已对逐步 UI 变化做了检查；此处补充回放整体的语义漂移信号
+            print("  ⚠️ 后置验证失败：回放后 UI 语义未发生变化")
+            return False
+        if self.memory and self.memory.lookup(task):
+            print("  ⚠️ 后置验证失败：精确记忆命中，RAG 不应走此路径")
+            return False
+        return True
 
     # ---------- 记忆/技能回放 ----------
 

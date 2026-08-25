@@ -7,10 +7,18 @@
 """
 from __future__ import annotations
 
+import logging
 import os
+import time
 from typing import Any
 
-from openai import OpenAI
+from openai import (
+    APIConnectionError,
+    APITimeoutError,
+    InternalServerError,
+    OpenAI,
+    RateLimitError,
+)
 
 from mobileflow.utils import action_to_desc, parse_llm_json
 
@@ -18,12 +26,22 @@ from mobileflow.utils import action_to_desc, parse_llm_json
 class LlmClient:
     """OpenAI 兼容 LLM 客户端（默认商汤 GLM-5.2）。"""
 
+    DEFAULT_RETRYABLE = (
+        RateLimitError,
+        APIConnectionError,
+        APITimeoutError,
+        InternalServerError,
+    )
+
     def __init__(
         self,
         base_url: str | None = None,
         api_key: str | None = None,
         model: str | None = None,
         max_tokens: int = 300,
+        max_retries: int = 2,
+        retry_backoff: float = 1.0,
+        retryable_exceptions: tuple[type[Exception], ...] | None = None,
     ) -> None:
         self.base_url = base_url or os.environ.get(
             "MOBILEFLOW_BASE_URL", "https://token.sensenova.cn/v1"
@@ -31,37 +49,79 @@ class LlmClient:
         self.api_key = api_key or os.environ.get("MOBILEFLOW_API_KEY", "")
         self.model = model or os.environ.get("MOBILEFLOW_MODEL", "glm-5.2")
         self.max_tokens = max_tokens
+        self.max_retries = max_retries
+        self.retry_backoff = retry_backoff
+        self.retryable_exceptions = retryable_exceptions or self.DEFAULT_RETRYABLE
         self.client = OpenAI(base_url=self.base_url, api_key=self.api_key, timeout=60)
+        self._logger = logging.getLogger(__name__)
+
+    def _with_retry(self, fn) -> Any:
+        """带指数退避的重试执行器；全部重试耗尽后抛 RuntimeError。"""
+        last_err: Exception | None = None
+        attempts = self.max_retries + 1
+        for attempt in range(attempts):
+            try:
+                return fn()
+            except self.retryable_exceptions as exc:
+                last_err = exc
+                if attempt >= self.max_retries:
+                    break
+                wait = self.retry_backoff * (2 ** attempt)
+                self._logger.warning(
+                    "LLM 调用失败(%s)，%ds 后第 %d 次重试 ...",
+                    type(exc).__name__,
+                    wait,
+                    attempt + 1,
+                )
+                time.sleep(wait)
+        raise RuntimeError(
+            f"重试次数耗尽 ({self.max_retries})，最后错误: {last_err}"
+        ) from last_err
 
     def chat(self, system: str, user: str) -> str:
         """单轮文本对话（直出模式）。"""
-        resp = self.client.chat.completions.create(
-            model=self.model,
-            messages=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            reasoning_effort="none",  # 商汤思考模型必须关，否则 content 空
-            max_tokens=self.max_tokens,
-        )
-        content = resp.choices[0].message.content or ""
-        if not content.strip():
-            raise RuntimeError(f"LLM 返回空 content (finish={resp.choices[0].finish_reason})")
-        return content.strip()
+        def _call() -> str:
+            resp = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+                reasoning_effort="none",  # 商汤思考模型必须关，否则 content 空
+                max_tokens=self.max_tokens,
+            )
+            content = resp.choices[0].message.content or ""
+            if not content.strip():
+                raise RuntimeError(
+                    f"LLM 返回空 content (finish={resp.choices[0].finish_reason})"
+                )
+            return content.strip()
 
-    def chat_raw(self, prompt: str, *, model: str | None = None, max_tokens: int | None = None) -> str:
+        return self._with_retry(_call)
+
+    def chat_raw(
+        self,
+        prompt: str,
+        *,
+        model: str | None = None,
+        max_tokens: int | None = None,
+    ) -> str:
         """单 prompt 对话（不含 system），供用例生成等场景使用。model/max_tokens 可覆盖。
 
         注：默认 self.max_tokens=*** 决策场景控配额），用例生成等需要较长输出的场景
         应显式传入 max_tokens，否则返回 JSON 会被截断导致解析失败。
         """
-        resp = self.client.chat.completions.create(
-            model=model or self.model,
-            messages=[{"role": "user", "content": prompt}],
-            reasoning_effort="none",
-            max_tokens=max_tokens if max_tokens is not None else self.max_tokens,
-        )
-        return (resp.choices[0].message.content or "").strip()
+
+        def _call() -> str:
+            resp = self.client.chat.completions.create(
+                model=model or self.model,
+                messages=[{"role": "user", "content": prompt}],
+                reasoning_effort="none",
+                max_tokens=max_tokens if max_tokens is None else max_tokens,
+            )
+            return (resp.choices[0].message.content or "").strip()
+
+        return self._with_retry(_call)
 
     def decide_action(self, ui_text: str, task: str, history: list[str] | None = None) -> dict[str, Any]:
         """UI 树文本 + 任务 → 单个 JSON 动作。"""
