@@ -27,7 +27,7 @@ class FakeDriver:
             return True
         if value and self._present_id and self._present_id in str(value):
             return True
-        raise Exception("Element not found")
+        raise Exception("Element not found")  # noqa: TRY002
 
     def find_elements(self, by, value):
         return []
@@ -67,7 +67,7 @@ def test_wait_until_gone_found_then_gone():
     def counting_find(by, value):
         call_count[0] += 1
         if call_count[0] > 2:
-            raise Exception("not found")
+            raise Exception("not found")  # noqa: TRY002
         return original_find(by, value)
 
     driver.find_element = counting_find

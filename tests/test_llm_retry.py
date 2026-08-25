@@ -1,7 +1,7 @@
 """LlmClient 可配置重试机制测试 —— 全部 mock，不联网。"""
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from openai import APIConnectionError, RateLimitError

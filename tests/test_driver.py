@@ -30,7 +30,7 @@ class FakeAppiumDriver:
         for key, el in self._elements.items():
             if key in str(value):
                 return el
-        raise Exception(f"Element not found: {value}")
+        raise Exception(f"Element not found: {value}")  # noqa: TRY002
 
     def find_elements(self, by, value):
         self.calls.append(("find_elements", by, value))

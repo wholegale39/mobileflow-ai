@@ -6,7 +6,6 @@ from unittest.mock import MagicMock
 from mobileflow.agent import Agent
 from mobileflow.driver import DryDriver
 
-
 SAMPLE_UI = "<node index=0 text=确定/><node index=1 text=取消/>"
 
 
@@ -56,7 +55,7 @@ def test_rag_verify_failed_no_done(monkeypatch):
     monkeypatch.setattr(agent, "_rag_recall", _rag_recall(done_tail=False))
     monkeypatch.setattr(agent, "_ui_hash", MagicMock(side_effect=["a", "b", "c", "d", "e", "f"]))
 
-    result = agent.run("测试任务")
+    agent.run("测试任务")
     # 降级走在线决策，LLM 被调用
     assert llm.decide_action.called
 

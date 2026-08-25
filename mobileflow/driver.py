@@ -99,7 +99,7 @@ class MobileDriver:
                     if w and h:
                         x = min(x, w - 1)
                         y = min(y, h - 1)
-                except Exception:  # noqa: BLE001 (# intentional broad: 部分driver无get_window_size)
+                except Exception:  # noqa: BLE001,S110
                     pass
                 self.driver.tap([(x, y)])
                 return f"📍 点击坐标 ({x}, {y})"

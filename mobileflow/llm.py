@@ -117,7 +117,7 @@ class LlmClient:
                 model=model or self.model,
                 messages=[{"role": "user", "content": prompt}],
                 reasoning_effort="none",
-                max_tokens=max_tokens if max_tokens is None else max_tokens,
+                max_tokens=max_tokens,  # chat_raw 显式传 max_tokens 走此分支，值不变
             )
             return (resp.choices[0].message.content or "").strip()
 
