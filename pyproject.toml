@@ -1,7 +1,7 @@
 [project]
 name = "mobileflow-ai"
 version = "0.1.0"
-description = "Appium 封装的 LLM 驱动移动端自动化框架（GLM-5.2 决策脑）"
+description = "Appium 封装的 LLM 驱动移动端自动化框架（LLM 决策脑 + 自愈重规划 + 记忆/技能/RAG）"
 requires-python = ">=3.10"
 dependencies = [
     "appium-python-client>=4.0.0",
@@ -12,6 +12,9 @@ dependencies = [
 
 [project.scripts]
 mobileflow = "mobileflow.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "pyflakes>=3.0", "pycodestyle>=2.10"]
 
 [build-system]
 requires = ["setuptools>=68"]
