@@ -12,6 +12,7 @@ def test_planner_integration_with_mock():
     """端到端测试:planner 拆解 → agent 执行。"""
     llm = MagicMock(spec=LlmClient)
     llm.chat.return_value = "1. 点击首页\n2. 搜索商品\n3. 加入购物车"
+    llm.chat_raw.return_value = "1. 点击首页\n2. 搜索商品\n3. 加入购物车"
     llm.decide_action.return_value = {"action": "done", "summary": "完成"}
 
     driver = MagicMock(spec=DryDriver)
@@ -30,6 +31,7 @@ def test_planner_subtask_failure_continues():
     """子任务失败但不回滚时继续执行后续子任务。"""
     llm = MagicMock(spec=LlmClient)
     llm.chat.return_value = "1. 成功步骤\n2. 失败步骤\n3. 后续步骤"
+    llm.chat_raw.return_value = "1. 成功步骤\n2. 失败步骤\n3. 后续步骤"
     llm.decide_action.return_value = {"action": "done", "summary": "完成"}
 
     driver = MagicMock(spec=DryDriver)
@@ -53,6 +55,7 @@ def test_planner_history_accumulation():
     """测试 planner 累积 history。"""
     llm = MagicMock(spec=LlmClient)
     llm.chat.return_value = "1. 步骤A\n2. 步骤B"
+    llm.chat_raw.return_value = "1. 步骤A\n2. 步骤B"
     llm.decide_action.return_value = {"action": "done", "summary": "完成"}
 
     driver = MagicMock(spec=DryDriver)

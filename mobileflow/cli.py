@@ -79,6 +79,9 @@ def _cmd_run_impl(args: argparse.Namespace, driver, llm) -> None:
         result = agent.run(args.task)
 
     print("\n📋 结果:", json.dumps(result, ensure_ascii=False, indent=1))
+    # 失败/停滞/超时 一律非0退出, 让 CI 能检测; 否则 task 失败恒 exit 0 = 静默误判通过(audit 🔴)
+    if result.get("status") in ("failed", "stuck", "timeout") or result.get("status") == "partial":
+        sys.exit(1)
     if args.dry_run and not args.plan:
         print("\n🧾 决策轨迹:")
         for i, h in enumerate(agent.history, 1):

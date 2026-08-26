@@ -62,6 +62,7 @@ def test_planner_run_with_mock_llm():
     """测试规划器完整流程。"""
     llm = MagicMock(spec=LlmClient)
     llm.chat.return_value = "1. 打开淘宝\n2. 搜索手机\n3. 加入购物车"
+    llm.chat_raw.return_value = "1. 打开淘宝\n2. 搜索手机\n3. 加入购物车"
     # 关键：设置 return_value 为 dict
     llm.decide_action.return_value = {"action": "done", "summary": "完成"}
 
@@ -82,6 +83,7 @@ def test_planner_plan_returns_empty():
     llm = MagicMock(spec=LlmClient)
     # 返回的文本包含编号行，会被提取为子任务
     llm.chat.return_value = "1. 尝试步骤1\n2. 尝试步骤2"
+    llm.chat_raw.return_value = "1. 尝试步骤1\n2. 尝试步骤2"
     # decide_action 必须返回 dict，MagicMock 默认返回 MagicMock 对象
     llm.decide_action = MagicMock(return_value={"action": "done", "summary": "完成"})
 
@@ -101,6 +103,7 @@ def test_planner_subtask_failure_with_rollback():
     """子任务失败时异常被记录到 planner.history 中。"""
     llm = MagicMock(spec=LlmClient)
     llm.chat.return_value = "1. 成功步骤\n2. 失败步骤"
+    llm.chat_raw.return_value = "1. 成功步骤\n2. 失败步骤"
     llm.decide_action = MagicMock(return_value={"action": "done", "summary": "完成"})
 
     driver = MagicMock(spec=DryDriver)
@@ -128,6 +131,7 @@ def test_planner_max_subtasks_cap():
     """LLM 返回超过 max_subtasks 的步骤时截断。"""
     llm = MagicMock(spec=LlmClient)
     llm.chat.return_value = "\n".join(f"{i}. 步骤{i}" for i in range(1, 15))
+    llm.chat_raw.return_value = "\n".join(f"{i}. 步骤{i}" for i in range(1, 15))
     llm.decide_action.return_value = {"action": "done", "summary": "完成"}
 
     driver = MagicMock(spec=DryDriver)

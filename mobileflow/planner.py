@@ -122,7 +122,12 @@ class TaskPlanner:
             "只输出子任务列表，不要解释、不要说明、不要额外文字。"
         )
         user = f"大任务：{task}\n要求：不超过{self.max_subtasks}个子任务，每个子任务要具体可执行（如\"点击搜索框\"、\"输入关键词\"）。"
-        raw = self.llm.chat(system, user)
+        # 规划输出需较长(拆解多子任务+各子任务描述), 默认 mt=300 会截断→静默执行半截计划(audit 🔴)
+        # 用 chat_raw 显式覆盖 max_tokens, 走 reasoning_effort=none(规划纯文本, 无需思考)
+        raw = self.llm.chat_raw(
+            system + "\n" + user,
+            max_tokens=1024,
+        )
         steps = self._extract_steps(raw)
         return steps[:self.max_subtasks]
 
