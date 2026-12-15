@@ -137,13 +137,13 @@ mobileflow memory
 ```
 """)
 
-with open('.vitepress/config.ts', 'w') as f:
+with open('vitepress.config.ts', 'w') as f:
     f.write("""import { defineConfig } from 'vitepress'
 
 export default defineConfig({
   title: 'MobileFlow AI',
   description: 'LLM-Driven Mobile Automation Framework',
-  srcDir: '../docs',
+  srcDir: 'docs',
   themeConfig: {
     nav: [
       { text: 'Guide', link: '/guide/' },
