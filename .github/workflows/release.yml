@@ -42,7 +42,6 @@ jobs:
       - name: Generate changelog
         id: changelog
         run: |
-          # Generate changelog from commit messages since last tag
           LAST_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
           if [ -n "$LAST_TAG" ]; then
             git log --pretty=format:"- %s (%h)" $LAST_TAG..HEAD > CHANGELOG.md
@@ -50,9 +49,7 @@ jobs:
             git log --pretty=format:"- %s (%h)" > CHANGELOG.md
           fi
           cat CHANGELOG.md
-          echo "changelog<<EOF" >> $GITHUB_OUTPUT
-          cat CHANGELOG.md >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          python3 -c 'import os; c=open("CHANGELOG.md").read(); open(os.environ["GITHUB_OUTPUT"],"a").write("changelog<<EOF\n"+c+"\nEOF\n")'
 
       - name: Build package (wheel + sdist)
         run: python -m build --wheel --sdist --outdir dist
