@@ -33,14 +33,12 @@ jobs:
         run: python3 .github/scripts/gen_docs.py
 
       - name: Build VitePress site
-        run: |
-          npx vitepress build .vitepress
-          cp -r .vitepress/dist docs-dist
+        run: npx vitepress build
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: docs-dist
+          path: .vitepress/dist
 
   deploy:
     name: Deploy to GitHub Pages
