@@ -25,10 +25,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: npm
 
       - name: Install docs generator
-        run: npm ci 2>/dev/null || npm install --save-dev vitepress@1
+        run: npm install --save-dev vitepress@1
 
       - name: Prepare docs source
         run: |
@@ -168,7 +167,8 @@ jobs:
           ```
           EOF
 
-          cat > docs/vitepress.config.ts << 'EOF'
+          mkdir -p .vitepress
+          cat > .vitepress/config.ts << 'EOF'
           import { defineConfig } from 'vitepress'
 
           export default defineConfig({
@@ -200,7 +200,6 @@ jobs:
             }
           })
           EOF
-          mv docs/vitepress.config.ts .vitepress/config.ts 2>/dev/null || mkdir -p .vitepress && mv docs/vitepress.config.ts .vitepress/config.ts
 
       - name: Build VitePress site
         run: npx vitepress build .vitepress --out docs-dist
